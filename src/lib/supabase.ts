@@ -1,7 +1,8 @@
 // Client Supabase + couche d'accès aux données de Nakaiza (budget mensuel).
 //
-// Comme dans subLive : si les variables d'env ne sont pas configurées, l'app
-// ne plante pas — `dbReady` vaut false et l'UI affiche un message de config.
+// Comptes gérés par une table `users` maison (mot de passe bcrypt côté Postgres,
+// via les RPC nakaiza_signup / nakaiza_login). L'utilisateur courant est gardé
+// en localStorage ; chaque requête filtre / renseigne son user_id.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Poche, Revenu, Allocation, Depense, DonneesMois, Totaux, AggPoche } from '../types'
 
@@ -13,24 +14,92 @@ export const supabase: SupabaseClient | null =
 
 export const dbReady = !!supabase
 
-const MSG_NO_DB = "Base de données non configurée (vérifie le fichier .env)."
+const MSG_NO_DB = 'Base de données non configurée (vérifie le fichier .env).'
 
-// Transforme une erreur Supabase en Error lisible (message + indice éventuel).
-// Le code PGRST205 = table absente → l'utilisateur doit exécuter sql/schema.sql.
 function asError(e: { message?: string; hint?: string; code?: string } | null, fallback: string): Error {
   if (!e) return new Error(fallback)
   if (e.code === 'PGRST205')
-    return new Error("Table manquante — exécute sql/schema.sql dans Supabase (SQL Editor).")
+    return new Error('Table manquante — exécute sql/schema.sql dans Supabase (SQL Editor).')
   return new Error(e.hint ? `${e.message} — ${e.hint}` : e.message || fallback)
 }
 
-// ── Poches ────────────────────────────────────────────────────────────────
+// ── Utilisateur courant (localStorage) ──────────────────────────────────────
+const LS_KEY = 'nakaiza.user'
+export interface Utilisateur { id: string; nom: string }
 
+export function getUtilisateur(): Utilisateur | null {
+  try {
+    const s = localStorage.getItem(LS_KEY)
+    return s ? (JSON.parse(s) as Utilisateur) : null
+  } catch {
+    return null
+  }
+}
+function setUtilisateur(u: Utilisateur) {
+  localStorage.setItem(LS_KEY, JSON.stringify(u))
+}
+function uid(): string | null {
+  return getUtilisateur()?.id ?? null
+}
+
+// ── Authentification (table users + RPC bcrypt) ─────────────────────────────
+function traduireRpc(e: { message?: string } | null): Error {
+  const m = e?.message || ''
+  if (m.includes('NOM_PRIS')) return new Error('Ce nom est déjà pris.')
+  if (m.includes('NOM_COURT')) return new Error('Choisis un nom (2 caractères min).')
+  if (m.includes('MDP_COURT')) return new Error('Mot de passe : 6 caractères minimum.')
+  if (m.includes('IDENTIFIANTS')) return new Error('Nom ou mot de passe incorrect.')
+  if (m.includes('nakaiza_signup') || m.includes('nakaiza_login') || m.includes('function'))
+    return new Error('Fonctions manquantes — exécute sql/schema.sql dans Supabase.')
+  return new Error(m || 'Erreur d’authentification.')
+}
+
+export async function inscrire(nom: string, motDePasse: string): Promise<Utilisateur> {
+  if (!supabase) throw new Error(MSG_NO_DB)
+  const { data, error } = await supabase.rpc('nakaiza_signup', { p_nom: nom.trim(), p_password: motDePasse })
+  if (error) throw traduireRpc(error)
+  const u: Utilisateur = { id: data as string, nom: nom.trim() }
+  setUtilisateur(u)
+  await seedPochesParDefaut()
+  return u
+}
+
+export async function connecter(nom: string, motDePasse: string): Promise<Utilisateur> {
+  if (!supabase) throw new Error(MSG_NO_DB)
+  const { data, error } = await supabase.rpc('nakaiza_login', { p_nom: nom.trim(), p_password: motDePasse })
+  if (error) throw traduireRpc(error)
+  const u: Utilisateur = { id: data as string, nom: nom.trim() }
+  setUtilisateur(u)
+  return u
+}
+
+export function deconnecter(): void {
+  localStorage.removeItem(LS_KEY)
+}
+
+// Poches de démarrage pour le compte fraîchement inscrit.
+export async function seedPochesParDefaut(): Promise<void> {
+  const u = uid()
+  if (!supabase || !u) return
+  const defauts = [
+    { nom: 'Projet moto', emoji: '🏍️', couleur: '#c78d73' },
+    { nom: 'Connexion internet', emoji: '🌐', couleur: '#6e88a5' },
+    { nom: 'Sorties', emoji: '🍹', couleur: '#a06f3c' },
+    { nom: 'Vêtements', emoji: '👕', couleur: '#a791c7' },
+    { nom: 'Épargne', emoji: '🐖', couleur: '#5f7a68' },
+  ].map((p) => ({ ...p, user_id: u }))
+  const { error } = await supabase.from('poches').insert(defauts)
+  if (error) console.warn('[supabase] seedPochesParDefaut', error)
+}
+
+// ── Poches ────────────────────────────────────────────────────────────────
 export async function fetchPoches(): Promise<Poche[]> {
-  if (!supabase) return []
+  const u = uid()
+  if (!supabase || !u) return []
   const { data, error } = await supabase
     .from('poches')
     .select('*')
+    .eq('user_id', u)
     .order('created_at', { ascending: true })
   if (error) {
     console.warn('[supabase] fetchPoches', error)
@@ -45,13 +114,15 @@ export async function createPoche(input: {
   couleur?: string
   objectif?: number | null
 }): Promise<Poche | null> {
-  if (!supabase) return null
+  const u = uid()
+  if (!supabase || !u) return null
   const { data, error } = await supabase
     .from('poches')
     .insert({
+      user_id: u,
       nom: input.nom.trim().slice(0, 60),
       emoji: input.emoji || '💰',
-      couleur: input.couleur || '#6366f1',
+      couleur: input.couleur || '#5f7a68',
       objectif: input.objectif ?? null,
     })
     .select()
@@ -64,20 +135,20 @@ export async function createPoche(input: {
 }
 
 export async function deletePoche(id: string): Promise<void> {
-  if (!supabase) return
-  const { error } = await supabase.from('poches').delete().eq('id', id)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('poches').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deletePoche', error)
 }
 
 // ── Données d'un mois ───────────────────────────────────────────────────────
-
-// Récupère revenus, allocations et dépenses d'un mois ('YYYY-MM') en parallèle.
 export async function fetchMois(mois: string): Promise<DonneesMois> {
-  if (!supabase) return { revenus: [], allocations: [], depenses: [] }
+  const u = uid()
+  if (!supabase || !u) return { revenus: [], allocations: [], depenses: [] }
   const [r, a, d] = await Promise.all([
-    supabase.from('revenus').select('*').eq('mois', mois).order('date_op', { ascending: false }),
-    supabase.from('allocations').select('*').eq('mois', mois),
-    supabase.from('depenses').select('*').eq('mois', mois).order('date_op', { ascending: false }),
+    supabase.from('revenus').select('*').eq('user_id', u).eq('mois', mois).order('date_op', { ascending: false }),
+    supabase.from('allocations').select('*').eq('user_id', u).eq('mois', mois),
+    supabase.from('depenses').select('*').eq('user_id', u).eq('mois', mois).order('date_op', { ascending: false }),
   ])
   if (r.error) console.warn('[supabase] fetchMois/revenus', r.error)
   if (a.error) console.warn('[supabase] fetchMois/allocations', a.error)
@@ -90,14 +161,14 @@ export async function fetchMois(mois: string): Promise<DonneesMois> {
 }
 
 // Agrégats CUMULÉS (tous les mois) : total global + total par poche.
-// Solde d'une poche = Σ allocations − Σ dépenses = argent réel dans l'enveloppe.
 export async function fetchTotaux(): Promise<Totaux> {
   const vide: Totaux = { revenus: 0, depenses: 0, alloue: 0, solde: 0, parPoche: {} }
-  if (!supabase) return vide
+  const u = uid()
+  if (!supabase || !u) return vide
   const [r, a, d] = await Promise.all([
-    supabase.from('revenus').select('montant'),
-    supabase.from('allocations').select('poche_id, montant'),
-    supabase.from('depenses').select('poche_id, montant'),
+    supabase.from('revenus').select('montant').eq('user_id', u),
+    supabase.from('allocations').select('poche_id, montant').eq('user_id', u),
+    supabase.from('depenses').select('poche_id, montant').eq('user_id', u),
   ])
   if (r.error || a.error || d.error) {
     console.warn('[supabase] fetchTotaux', r.error || a.error || d.error)
@@ -123,13 +194,13 @@ export async function fetchTotaux(): Promise<Totaux> {
   return { revenus, depenses, alloue, solde: revenus - depenses, parPoche }
 }
 
-// Historique complet (tous mois) : entrées revenus + dépenses, pour la vue
-// cumulée dépliable (Total → mois → détails). Agrégation par mois côté client.
+// Historique complet (tous mois) pour la vue cumulée dépliable.
 export async function fetchHistorique(): Promise<{ revenus: Revenu[]; depenses: Depense[] }> {
-  if (!supabase) return { revenus: [], depenses: [] }
+  const u = uid()
+  if (!supabase || !u) return { revenus: [], depenses: [] }
   const [r, d] = await Promise.all([
-    supabase.from('revenus').select('*').order('date_op', { ascending: false }),
-    supabase.from('depenses').select('*').order('date_op', { ascending: false }),
+    supabase.from('revenus').select('*').eq('user_id', u).order('date_op', { ascending: false }),
+    supabase.from('depenses').select('*').eq('user_id', u).order('date_op', { ascending: false }),
   ])
   if (r.error) console.warn('[supabase] fetchHistorique/revenus', r.error)
   if (d.error) console.warn('[supabase] fetchHistorique/depenses', d.error)
@@ -137,9 +208,6 @@ export async function fetchHistorique(): Promise<{ revenus: Revenu[]; depenses: 
 }
 
 // ── Revenus + répartition ───────────────────────────────────────────────────
-
-// Ajoute un revenu du mois puis crée les allocations (budgets par poche).
-// La répartition peut être partielle : le reliquat reste « non alloué ».
 export async function addRevenu(input: {
   mois: string
   montant: number
@@ -147,10 +215,12 @@ export async function addRevenu(input: {
   date_op?: string
   repartition: { poche_id: string; montant: number }[]
 }): Promise<void> {
-  if (!supabase) throw new Error(MSG_NO_DB)
+  const u = uid()
+  if (!supabase || !u) throw new Error(MSG_NO_DB)
   const { data: revenu, error } = await supabase
     .from('revenus')
     .insert({
+      user_id: u,
       mois: input.mois,
       montant: Math.abs(input.montant),
       libelle: (input.libelle ?? '').trim().slice(0, 120),
@@ -162,7 +232,7 @@ export async function addRevenu(input: {
 
   const lignes = input.repartition
     .filter((p) => p.montant > 0)
-    .map((p) => ({ revenu_id: revenu.id, poche_id: p.poche_id, mois: input.mois, montant: p.montant }))
+    .map((p) => ({ user_id: u, revenu_id: revenu.id, poche_id: p.poche_id, mois: input.mois, montant: p.montant }))
   if (lignes.length) {
     const { error: e2 } = await supabase.from('allocations').insert(lignes)
     if (e2) throw asError(e2, 'Répartition (allocations) impossible')
@@ -170,30 +240,26 @@ export async function addRevenu(input: {
 }
 
 export async function deleteRevenu(id: string): Promise<void> {
-  if (!supabase) return
-  // Les allocations liées partent en cascade (revenu_id → on delete cascade).
-  const { error } = await supabase.from('revenus').delete().eq('id', id)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('revenus').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deleteRevenu', error)
 }
 
-// Alloue (ou complète) manuellement un budget à une poche pour un mois,
-// sans revenu associé — utile pour répartir un reliquat plus tard.
-export async function addAllocation(input: {
-  poche_id: string
-  mois: string
-  montant: number
-}): Promise<void> {
-  if (!supabase) throw new Error(MSG_NO_DB)
+// Alloue manuellement un budget à une poche pour un mois (sans revenu associé).
+export async function addAllocation(input: { poche_id: string; mois: string; montant: number }): Promise<void> {
+  const u = uid()
+  if (!supabase || !u) throw new Error(MSG_NO_DB)
   const { error } = await supabase.from('allocations').insert({
+    user_id: u,
     poche_id: input.poche_id,
     mois: input.mois,
     montant: Math.abs(input.montant),
   })
-  if (error) throw asError(error, "Allocation impossible")
+  if (error) throw asError(error, 'Allocation impossible')
 }
 
 // ── Dépenses ────────────────────────────────────────────────────────────────
-
 export async function addDepense(input: {
   poche_id: string
   mois: string
@@ -201,10 +267,12 @@ export async function addDepense(input: {
   libelle?: string
   date_op?: string
 }): Promise<Depense> {
-  if (!supabase) throw new Error(MSG_NO_DB)
+  const u = uid()
+  if (!supabase || !u) throw new Error(MSG_NO_DB)
   const { data, error } = await supabase
     .from('depenses')
     .insert({
+      user_id: u,
       poche_id: input.poche_id,
       mois: input.mois,
       montant: Math.abs(input.montant),
@@ -213,12 +281,13 @@ export async function addDepense(input: {
     })
     .select()
     .single()
-  if (error || !data) throw asError(error, "Enregistrement de la dépense impossible")
+  if (error || !data) throw asError(error, 'Enregistrement de la dépense impossible')
   return data as Depense
 }
 
 export async function deleteDepense(id: string): Promise<void> {
-  if (!supabase) return
-  const { error } = await supabase.from('depenses').delete().eq('id', id)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('depenses').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deleteDepense', error)
 }

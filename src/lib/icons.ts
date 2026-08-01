@@ -18,4 +18,8 @@ export {
   Calendar03Icon as IcCalendar,
   PiggyBankIcon as IcPiggy,
   SavingsIcon as IcSavings,
+  UserIcon as IcUser,
+  UserAdd01Icon as IcUserAdd,
+  LockPasswordIcon as IcLock,
+  Logout03Icon as IcLogout,
 } from 'hugeicons-react'

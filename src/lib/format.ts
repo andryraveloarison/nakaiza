@@ -10,6 +10,15 @@ export function formatMontant(n: number): string {
   return `${signe}${abs} ${DEVISE}`
 }
 
+// Version compacte pour l'intérieur d'un graphe : 1 234 568 → "1.2M Ar".
+export function formatCompact(n: number): string {
+  const abs = Math.abs(n)
+  const signe = n < 0 ? '-' : ''
+  if (abs >= 1_000_000) return `${signe}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M ${DEVISE}`
+  if (abs >= 1_000) return `${signe}${Math.round(abs / 1_000)}k ${DEVISE}`
+  return `${signe}${Math.round(abs)} ${DEVISE}`
+}
+
 // "2026-08-01" → "1 août 2026"
 export function formatDate(iso: string): string {
   const d = new Date(iso + 'T00:00:00')

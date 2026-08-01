@@ -144,6 +144,46 @@ button { font-family: inherit; cursor: pointer; }
 .poche-total b { font-size: 14px; }
 .poche-total b.neg { color: var(--depense); }
 
+/* ── Cartes de graphes par mois (Accueil) ────────────────────────────── */
+.mini-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 8px; }
+.mini-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
+  padding: 16px 16px 12px; min-width: 0;
+}
+.mini-card .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mini-card .head b { display: block; font-size: 15px; font-weight: 700; }
+.mini-card .head span { font-size: 11px; color: var(--muted); }
+.mini-card .head .chev { color: var(--muted); flex-shrink: 0; }
+.mini-card .mini-stat { font-size: 20px; font-weight: 800; letter-spacing: -.3px; margin: 8px 0 6px; }
+.mini-chart { width: 100%; height: 84px; display: block; overflow: visible; }
+.mini-chart .mini-x { fill: var(--muted); font-size: 8px; }
+
+/* ── Graphe des poches (Accueil) ─────────────────────────────────────── */
+.chart-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 20px 18px;
+}
+.donut-wrap { display: grid; place-items: center; margin-bottom: 10px; }
+.donut circle { transition: stroke-dasharray .4s ease; }
+.donut-total { fill: var(--ink); font-size: 20px; font-weight: 800; }
+.donut-sub { fill: var(--muted); font-size: 11px; }
+.chart-legend { list-style: none; margin: 0; padding: 0; }
+.chart-legend li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 4px; border-top: 1px solid var(--line); cursor: pointer;
+}
+.chart-legend li:first-child { border-top: none; }
+.chart-legend .dot { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+.chart-legend .lg-meta { flex: 1; min-width: 0; }
+.chart-legend .lg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.chart-legend .lg-nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-legend .lg-val { font-weight: 800; flex-shrink: 0; }
+.chart-legend .lg-val.neg { color: var(--depense); }
+.chart-legend .lg-bar { height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; margin-top: 5px; }
+.chart-legend .lg-bar > i { display: block; height: 100%; border-radius: 99px; }
+.chart-legend .lg-pct { font-size: 12px; color: var(--muted); font-weight: 700; min-width: 34px; text-align: right; }
+
 /* ── Liste de soldes par poche (Accueil) ─────────────────────────────── */
 .solde-list { display: flex; flex-direction: column; gap: 10px; }
 .solde-row {
@@ -325,6 +365,29 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 13px; font-weight: 700; padding: 12px; border-radius: 999px;
 }
 .bottom-nav a.active { color: #fff; background: var(--primary); }
+
+/* ── Authentification ────────────────────────────────────────────────── */
+.auth-wrap {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px;
+}
+.auth-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  padding: 32px 26px; width: 100%; max-width: 400px; text-align: center;
+}
+.auth-logo {
+  width: 64px; height: 64px; border-radius: 20px; margin: 0 auto 14px;
+  background: var(--primary-soft); color: var(--primary);
+  display: grid; place-items: center;
+}
+.auth-card h1 { margin: 0; font-size: 26px; letter-spacing: -.5px; }
+.auth-card > .muted { margin: 4px 0 22px; }
+.auth-card form { text-align: left; }
+.auth-card .field label { font-weight: 600; }
+.input-icon { position: relative; display: flex; align-items: center; }
+.input-icon > svg { position: absolute; left: 13px; color: var(--muted); pointer-events: none; }
+.input-icon input { padding-left: 40px !important; }
+.auth-switch { text-align: center; margin: 16px 0 0; font-size: 14px; color: var(--secondary); }
 
 /* ── Divers ──────────────────────────────────────────────────────────── */
 .muted { color: var(--muted); }

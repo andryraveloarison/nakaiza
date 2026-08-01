@@ -34,8 +34,11 @@ nakaiza/
 
 1. Créer un projet sur [supabase.com](https://supabase.com).
 2. Dans **SQL Editor**, coller et exécuter `sql/schema.sql`
-   (crée les tables `poches` / `transactions`, la vue `poches_soldes`, les
-   policies RLS et quelques poches de démarrage). Idempotent.
+   (extension `pgcrypto`, table `users` + fonctions bcrypt `nakaiza_signup` /
+   `nakaiza_login`, tables `poches` / `revenus` / `allocations` / `depenses`
+   avec `user_id`, policies RLS). Idempotent. **Aucun réglage d'auth Supabase
+   n'est nécessaire** — les comptes sont gérés par la table `users` (nom + mot
+   de passe, haché en bcrypt côté Postgres).
 3. Copier `.env.example` en `.env` et renseigner l'URL + la clé publishable
    (**Project Settings → API**) :
 
