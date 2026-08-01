@@ -1,0 +1,9 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Fond plein (pas d'arrondi) : la plateforme applique son propre masque. -->
+  <rect width="512" height="512" fill="#2c3140"/>
+  <!-- Contenu dans la zone de sécurité (~centre 66%). -->
+  <rect x="146" y="192" width="220" height="146" rx="24" fill="#5f7a68"/>
+  <rect x="146" y="220" width="220" height="28" fill="#2c3140"/>
+  <rect x="174" y="286" width="118" height="16" rx="8" fill="#2c3140" opacity="0.8"/>
+  <rect x="174" y="310" width="72" height="13" rx="6" fill="#2c3140" opacity="0.55"/>
+</svg>
