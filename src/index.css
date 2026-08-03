@@ -145,7 +145,7 @@ button { font-family: inherit; cursor: pointer; }
 .poche-total b.neg { color: var(--depense); }
 
 /* ── Cartes de graphes par mois (Accueil) ────────────────────────────── */
-.mini-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 8px; }
+.mini-cards { display: grid; gap: 14px; margin-bottom: 8px; }
 .mini-card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
