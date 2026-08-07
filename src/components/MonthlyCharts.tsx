@@ -30,10 +30,18 @@ export default function MonthlyCharts({ refresh }: { refresh?: number }) {
     setLoading(true)
     ;(async () => {
       const { revenus, depenses } = await fetchHistorique()
+      // Regroupe par DATE RÉELLE (date_op), comme le calendrier, pour rester
+      // cohérent (et non par cycle de budget « mois »).
       const rev: Record<string, number> = {}
       const dep: Record<string, number> = {}
-      for (const r of revenus) rev[r.mois] = (rev[r.mois] || 0) + Number(r.montant)
-      for (const d of depenses) dep[d.mois] = (dep[d.mois] || 0) + Number(d.montant)
+      for (const r of revenus) {
+        const m = r.date_op.slice(0, 7)
+        rev[m] = (rev[m] || 0) + Number(r.montant)
+      }
+      for (const d of depenses) {
+        const m = d.date_op.slice(0, 7)
+        dep[m] = (dep[m] || 0) + Number(d.montant)
+      }
       const out: Pt[] = []
       for (let i = 5; i >= 0; i--) {
         const m = decalerMois(mois, -i)
