@@ -11,6 +11,8 @@ import MonthSelector from '../components/MonthSelector'
 export default function AccueilPage() {
   const [poches, setPoches] = useState<Poche[]>([])
   const [totaux, setTotaux] = useState<Totaux>({ revenus: 0, depenses: 0, alloue: 0, solde: 0, parPoche: {} })
+  // Incrémenté quand le calendrier modifie des données → rafraîchit total & graphes.
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     ;(async () => {
@@ -18,7 +20,7 @@ export default function AccueilPage() {
       setPoches(p)
       setTotaux(t)
     })()
-  }, [])
+  }, [refresh])
 
   return (
     <>
@@ -32,14 +34,14 @@ export default function AccueilPage() {
         <MonthSelector />
       </div>
 
-      <CalendrierDepenses />
+      <CalendrierDepenses onDataChange={() => setRefresh((r) => r + 1)} />
 
       <div className="section-title">
         <h2>Par mois</h2>
-        <span className="muted" style={{ fontSize: 12 }}>6 derniers mois</span>
+        <span className="muted" style={{ fontSize: 12 }}>6 mois glissants</span>
       </div>
 
-      <MonthlyCharts />
+      <MonthlyCharts refresh={refresh} />
     </>
   )
 }

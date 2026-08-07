@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchHistorique } from '../lib/supabase'
-import { decalerMois, moisCourant, formatCompact } from '../lib/format'
+import { decalerMois, formatCompact } from '../lib/format'
+import { useMois } from '../context/MoisContext'
 import { IcRight } from '../lib/icons'
 
 interface Pt {
@@ -16,11 +17,17 @@ function moisCourt(m: string): string {
   return new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '').slice(0, 3)
 }
 
-// Deux graphes « par mois » (6 derniers mois) : barres de dépenses + courbe de solde.
-export default function MonthlyCharts() {
+// Deux graphes « par mois » (6 mois se terminant au mois affiché) :
+// barres de dépenses + courbe de solde. Se rafraîchit au changement de mois
+// et quand les données changent (prop `refresh`).
+export default function MonthlyCharts({ refresh }: { refresh?: number }) {
+  const { mois } = useMois()
   const [pts, setPts] = useState<Pt[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let annule = false
+    setLoading(true)
     ;(async () => {
       const { revenus, depenses } = await fetchHistorique()
       const rev: Record<string, number> = {}
@@ -29,19 +36,30 @@ export default function MonthlyCharts() {
       for (const d of depenses) dep[d.mois] = (dep[d.mois] || 0) + Number(d.montant)
       const out: Pt[] = []
       for (let i = 5; i >= 0; i--) {
-        const m = decalerMois(moisCourant(), -i)
+        const m = decalerMois(mois, -i)
         const rr = rev[m] || 0
         const dd = dep[m] || 0
         out.push({ mois: m, label: moisCourt(m), revenus: rr, depenses: dd, solde: rr - dd })
       }
-      setPts(out)
+      if (!annule) {
+        setPts(out)
+        setLoading(false)
+      }
     })()
-  }, [])
+    return () => {
+      annule = true
+    }
+  }, [mois, refresh])
 
   const dernier = pts[pts.length - 1]
 
   return (
-    <div className="mini-cards">
+    <div className="mini-cards" style={{ position: 'relative' }}>
+      {loading && (
+        <div className="loading-overlay">
+          <div className="spinner" />
+        </div>
+      )}
       <BarCard pts={pts} />
       <LineCard pts={pts} dernier={dernier} />
     </div>
@@ -65,7 +83,7 @@ function BarCard({ pts }: { pts: Pt[] }) {
         </div>
         <IcRight size={16} className="chev" />
       </div>
-      <div className="mini-stat">{formatCompact(total)}</div>
+      <div className="mini-stat" style={{ color: 'var(--depense)' }}>{formatCompact(total)}</div>
       <svg viewBox="0 0 200 96" className="mini-chart" preserveAspectRatio="none">
         {pts.map((p, i) => {
           const h = (p.depenses / max) * 66
@@ -79,7 +97,7 @@ function BarCard({ pts }: { pts: Pt[] }) {
                 width={bw}
                 height={Math.max(2, h)}
                 rx={3}
-                fill={last ? 'var(--primary)' : 'var(--primary-soft)'}
+                fill={last ? 'var(--depense)' : 'var(--depense-soft)'}
               />
               <text x={x + bw / 2} y={90} textAnchor="middle" className="mini-x">
                 {p.label}

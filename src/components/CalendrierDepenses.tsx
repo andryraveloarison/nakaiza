@@ -18,21 +18,30 @@ function court(n: number): string {
 // Calendrier du mois : intensité de couleur = niveau de dépense du jour.
 // Chaque case montre aussi l'argent ajouté (revenus) en vert.
 // Clic sur un jour → détail (revenus + dépenses) et ajout d'une dépense.
-export default function CalendrierDepenses() {
+export default function CalendrierDepenses({ onDataChange }: { onDataChange?: () => void }) {
   const { mois } = useMois()
   const [poches, setPoches] = useState<Poche[]>([])
   const [depenses, setDepenses] = useState<Depense[]>([])
   const [revenus, setRevenus] = useState<Revenu[]>([])
   const [membres, setMembres] = useState<Membre[]>([])
+  const [loading, setLoading] = useState(true)
   const [jourDetail, setJourDetail] = useState<string | null>(null)
   const [jourAjout, setJourAjout] = useState<string | null>(null)
 
   async function load() {
+    setLoading(true)
     const [p, d, m] = await Promise.all([fetchPoches(), fetchMouvementsMois(mois), fetchMembres()])
     setPoches(p)
     setDepenses(d.depenses)
     setRevenus(d.revenus)
     setMembres(m)
+    setLoading(false)
+  }
+
+  // Recharge les données locales puis prévient le parent (graphes/totaux).
+  async function reload() {
+    await load()
+    onDataChange?.()
   }
 
   useEffect(() => {
@@ -72,15 +81,20 @@ export default function CalendrierDepenses() {
 
   async function supprimerDepense(id: string) {
     await deleteDepense(id)
-    await load()
+    await reload()
   }
   async function supprimerRevenu(id: string) {
     await deleteRevenu(id)
-    await load()
+    await reload()
   }
 
   return (
-    <div className="cal-card">
+    <div className="cal-card" style={{ position: 'relative' }}>
+      {loading && (
+        <div className="loading-overlay">
+          <div className="spinner" />
+        </div>
+      )}
       <div className="cal-head">
         <span className="muted small">Dépenses & argent ajouté par jour</span>
         <div className="cal-totaux">
@@ -207,7 +221,7 @@ export default function CalendrierDepenses() {
           date={jourAjout}
           poches={poches}
           onClose={() => setJourAjout(null)}
-          onCreated={load}
+          onCreated={reload}
         />
       )}
     </div>
