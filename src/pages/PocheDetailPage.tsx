@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { fetchPoches, fetchMois, deleteDepense, deletePoche, addAllocation } from '../lib/supabase'
-import type { Poche, Depense, Allocation } from '../types'
+import { fetchPoches, fetchMois, fetchMembres, deleteDepense, deletePoche, addAllocation } from '../lib/supabase'
+import type { Poche, Depense, Allocation, Membre } from '../types'
 import { formatMontant, formatDate, formatMois } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import DepenseModal from '../components/DepenseModal'
@@ -14,18 +14,23 @@ export default function PocheDetailPage() {
   const [poche, setPoche] = useState<Poche | null>(null)
   const [depenses, setDepenses] = useState<Depense[]>([])
   const [allocations, setAllocations] = useState<Allocation[]>([])
+  const [membres, setMembres] = useState<Membre[]>([])
   const [loading, setLoading] = useState(true)
   const [showDepense, setShowDepense] = useState(false)
 
   async function load() {
     if (!id) return
     setLoading(true)
-    const [poches, data] = await Promise.all([fetchPoches(), fetchMois(mois)])
+    const [poches, data, m] = await Promise.all([fetchPoches(), fetchMois(mois), fetchMembres()])
     setPoche(poches.find((p) => p.id === id) ?? null)
     setDepenses(data.depenses.filter((d) => d.poche_id === id))
     setAllocations(data.allocations.filter((a) => a.poche_id === id))
+    setMembres(m)
     setLoading(false)
   }
+
+  const mMap = new Map(membres.map((m) => [m.id, m.nom]))
+  const partage = membres.length > 1
 
   useEffect(() => {
     load()
@@ -123,7 +128,12 @@ export default function PocheDetailPage() {
               <span className="icon depense"><IcUp size={18} /></span>
               <div className="meta">
                 <div className="libelle">{d.libelle || 'Dépense'}</div>
-                <div className="date">{formatDate(d.date_op)}</div>
+                <div className="date">
+                  {formatDate(d.date_op)}
+                  {partage && d.user_id && mMap.get(d.user_id) && (
+                    <span className="muted"> · par {mMap.get(d.user_id)}</span>
+                  )}
+                </div>
               </div>
               <span className="amount depense">−{formatMontant(Number(d.montant))}</span>
               <button className="del" onClick={() => removeDepense(d.id)} title="Supprimer">

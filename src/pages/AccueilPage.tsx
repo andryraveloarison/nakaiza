@@ -4,6 +4,8 @@ import type { Poche, Totaux } from '../types'
 import HistoriqueCumule from '../components/HistoriqueCumule'
 import MonthlyCharts from '../components/MonthlyCharts'
 import ConfigBanner from '../components/ConfigBanner'
+import CalendrierDepenses from '../components/CalendrierDepenses'
+import MonthSelector from '../components/MonthSelector'
 
 // Onglet Accueil : tableau de bord du TOTAL + graphes par mois.
 export default function AccueilPage() {
@@ -24,6 +26,13 @@ export default function AccueilPage() {
       <ConfigBanner />
 
       <HistoriqueCumule poches={poches} totaux={totaux} />
+
+      <div className="section-title">
+        <h2>Calendrier</h2>
+        <MonthSelector />
+      </div>
+
+      <CalendrierDepenses />
 
       <div className="section-title">
         <h2>Par mois</h2>

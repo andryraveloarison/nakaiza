@@ -7,6 +7,8 @@ export interface Poche {
   couleur: string
   objectif: number | null
   created_at: string
+  user_id?: string | null // auteur
+  espace_id?: string | null // propriétaire partagé
 }
 
 // Revenu global d'un mois (ex : salaire).
@@ -17,6 +19,8 @@ export interface Revenu {
   libelle: string
   date_op: string
   created_at: string
+  user_id?: string | null // auteur de l'opération
+  espace_id?: string | null
 }
 
 // Part d'un revenu attribuée à une poche = son budget du mois (« restriction »).
@@ -27,6 +31,8 @@ export interface Allocation {
   mois: string
   montant: number
   created_at: string
+  user_id?: string | null
+  espace_id?: string | null
 }
 
 // Dépense puisée dans le budget d'une poche.
@@ -38,6 +44,21 @@ export interface Depense {
   libelle: string
   date_op: string
   created_at: string
+  user_id?: string | null // auteur de la dépense
+  espace_id?: string | null
+}
+
+// Membre d'un espace partagé (pour afficher « qui a fait quoi »).
+export interface Membre {
+  id: string
+  nom: string
+}
+
+// Espace partagé de gestion d'argent.
+export interface Espace {
+  id: string
+  nom: string
+  code: string
 }
 
 // Données brutes d'un mois (agrégées côté client).

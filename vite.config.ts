@@ -44,8 +44,10 @@ export default defineConfig({
           },
         ],
       },
-      // Active le service worker aussi en dev (utile pour tester l'install).
-      devOptions: { enabled: true },
+      // Service worker désactivé en dev : évite la génération de dev-dist/
+      // (source de conflits de permissions entre Docker/root et le local).
+      // La PWA reste pleinement active dans le build de production.
+      devOptions: { enabled: false },
     }),
   ],
   server: {

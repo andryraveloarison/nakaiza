@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fetchHistorique } from '../lib/supabase'
-import type { Poche, Revenu, Depense, Totaux } from '../types'
+import { fetchHistorique, fetchMembres } from '../lib/supabase'
+import type { Poche, Revenu, Depense, Totaux, Membre } from '../types'
 import { formatMontant, formatMois, formatDate } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import { IcWallet, IcRight, IcDown, IcUp } from '../lib/icons'
@@ -43,16 +43,20 @@ export default function HistoriqueCumule({ poches, totaux }: { poches: Poche[]; 
   const [chargement, setChargement] = useState(false)
   const [mois, setMoisAggs] = useState<MoisAgg[] | null>(null)
   const [moisOuvert, setMoisOuvert] = useState<string | null>(null)
+  const [membres, setMembres] = useState<Membre[]>([])
 
   const pMap = new Map(poches.map((p) => [p.id, p]))
+  const mMap = new Map(membres.map((m) => [m.id, m.nom]))
+  const partage = membres.length > 1
 
   async function basculer() {
     const prochain = !open
     setOpen(prochain)
     if (prochain && mois === null) {
       setChargement(true)
-      const h = await fetchHistorique()
+      const [h, mbr] = await Promise.all([fetchHistorique(), fetchMembres()])
       setMoisAggs(grouper(h.revenus, h.depenses))
+      setMembres(mbr)
       setChargement(false)
     }
   }
@@ -108,7 +112,12 @@ export default function HistoriqueCumule({ poches, totaux }: { poches: Poche[]; 
                               <span className="icon entree"><IcDown size={18} /></span>
                               <div className="meta">
                                 <div className="libelle">{r.libelle || 'Revenu'}</div>
-                                <div className="date">{formatDate(r.date_op)}</div>
+                                <div className="date">
+                                  {formatDate(r.date_op)}
+                                  {partage && r.user_id && mMap.get(r.user_id) && (
+                                    <span className="muted"> · par {mMap.get(r.user_id)}</span>
+                                  )}
+                                </div>
                               </div>
                               <span className="amount entree">+{formatMontant(Number(r.montant))}</span>
                             </li>
@@ -131,7 +140,12 @@ export default function HistoriqueCumule({ poches, totaux }: { poches: Poche[]; 
                                     {d.libelle || 'Dépense'}
                                     {p && <span className="muted"> · {p.nom}</span>}
                                   </div>
-                                  <div className="date">{formatDate(d.date_op)}</div>
+                                  <div className="date">
+                                    {formatDate(d.date_op)}
+                                    {partage && d.user_id && mMap.get(d.user_id) && (
+                                      <span className="muted"> · par {mMap.get(d.user_id)}</span>
+                                    )}
+                                  </div>
                                 </div>
                                 <span className="amount depense">−{formatMontant(Number(d.montant))}</span>
                               </li>
