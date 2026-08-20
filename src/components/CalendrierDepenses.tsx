@@ -4,7 +4,8 @@ import type { Poche, Depense, Revenu, Membre } from '../types'
 import { formatMontant, formatDate } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import DepenseJourModal from './DepenseJourModal'
-import { IcPlus, IcDelete } from '../lib/icons'
+import RevenuModal from './RevenuModal'
+import { IcPlus, IcDelete, IcEdit } from '../lib/icons'
 
 const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -27,6 +28,7 @@ export default function CalendrierDepenses({ onDataChange }: { onDataChange?: ()
   const [loading, setLoading] = useState(true)
   const [jourDetail, setJourDetail] = useState<string | null>(null)
   const [jourAjout, setJourAjout] = useState<string | null>(null)
+  const [revenuEdit, setRevenuEdit] = useState<Revenu | null>(null)
 
   async function load() {
     setLoading(true)
@@ -165,6 +167,9 @@ export default function CalendrierDepenses({ onDataChange }: { onDataChange?: ()
                               <div className="date">{partage && auteur ? `par ${auteur}` : 'Revenu'}</div>
                             </div>
                             <span className="amount entree">+{formatMontant(Number(r.montant))}</span>
+                            <button className="del" onClick={() => setRevenuEdit(r)} title="Modifier">
+                              <IcEdit size={16} />
+                            </button>
                             <button className="del" onClick={() => supprimerRevenu(r.id)} title="Supprimer">
                               <IcDelete size={16} />
                             </button>
@@ -221,6 +226,17 @@ export default function CalendrierDepenses({ onDataChange }: { onDataChange?: ()
           date={jourAjout}
           poches={poches}
           onClose={() => setJourAjout(null)}
+          onCreated={reload}
+        />
+      )}
+
+      {/* Édition d'un revenu existant (montant, libellé, date, répartition) */}
+      {revenuEdit && (
+        <RevenuModal
+          mois={revenuEdit.mois}
+          poches={poches}
+          revenu={revenuEdit}
+          onClose={() => setRevenuEdit(null)}
           onCreated={reload}
         />
       )}

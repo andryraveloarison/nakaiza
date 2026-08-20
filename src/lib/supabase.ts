@@ -3,6 +3,10 @@
 // Comptes gérés par une table `users` maison (mot de passe bcrypt côté Postgres,
 // via les RPC nakaiza_signup / nakaiza_login). L'utilisateur courant est gardé
 // en localStorage ; chaque requête filtre / renseigne son user_id.
+//
+// Données PRIVÉES par utilisateur : chaque compte ne voit et ne modifie que ses
+// propres poches / revenus / allocations / dépenses (filtre user_id). La colonne
+// espace_id reste écrite à l'insertion mais n'entre plus dans les lectures.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Poche, Revenu, Allocation, Depense, DonneesMois, Totaux, AggPoche, Membre } from '../types'
 
@@ -151,12 +155,12 @@ export async function seedPochesParDefaut(): Promise<void> {
 
 // ── Poches ────────────────────────────────────────────────────────────────
 export async function fetchPoches(): Promise<Poche[]> {
-  const e = eid()
-  if (!supabase || !e) return []
+  const u = uid()
+  if (!supabase || !u) return []
   const { data, error } = await supabase
     .from('poches')
     .select('*')
-    .eq('espace_id', e)
+    .eq('user_id', u)
     .order('created_at', { ascending: true })
   if (error) {
     console.warn('[supabase] fetchPoches', error)
@@ -194,20 +198,20 @@ export async function createPoche(input: {
 }
 
 export async function deletePoche(id: string): Promise<void> {
-  const e = eid()
-  if (!supabase || !e) return
-  const { error } = await supabase.from('poches').delete().eq('id', id).eq('espace_id', e)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('poches').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deletePoche', error)
 }
 
 // ── Données d'un mois ───────────────────────────────────────────────────────
 export async function fetchMois(mois: string): Promise<DonneesMois> {
-  const e = eid()
-  if (!supabase || !e) return { revenus: [], allocations: [], depenses: [] }
+  const u = uid()
+  if (!supabase || !u) return { revenus: [], allocations: [], depenses: [] }
   const [r, a, d] = await Promise.all([
-    supabase.from('revenus').select('*').eq('espace_id', e).eq('mois', mois).order('date_op', { ascending: false }),
-    supabase.from('allocations').select('*').eq('espace_id', e).eq('mois', mois),
-    supabase.from('depenses').select('*').eq('espace_id', e).eq('mois', mois).order('date_op', { ascending: false }),
+    supabase.from('revenus').select('*').eq('user_id', u).eq('mois', mois).order('date_op', { ascending: false }),
+    supabase.from('allocations').select('*').eq('user_id', u).eq('mois', mois),
+    supabase.from('depenses').select('*').eq('user_id', u).eq('mois', mois).order('date_op', { ascending: false }),
   ])
   if (r.error) console.warn('[supabase] fetchMois/revenus', r.error)
   if (a.error) console.warn('[supabase] fetchMois/allocations', a.error)
@@ -222,14 +226,14 @@ export async function fetchMois(mois: string): Promise<DonneesMois> {
 // Mouvements dont la DATE RÉELLE (date_op) tombe dans le mois affiché — pour
 // le calendrier, qui raisonne par date et non par cycle de budget (« mois »).
 export async function fetchMouvementsMois(mois: string): Promise<{ revenus: Revenu[]; depenses: Depense[] }> {
-  const e = eid()
-  if (!supabase || !e) return { revenus: [], depenses: [] }
+  const u = uid()
+  if (!supabase || !u) return { revenus: [], depenses: [] }
   const debut = `${mois}-01`
   const [y, m] = mois.split('-').map(Number)
   const suivant = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`
   const [r, d] = await Promise.all([
-    supabase.from('revenus').select('*').eq('espace_id', e).gte('date_op', debut).lt('date_op', suivant).order('date_op', { ascending: false }),
-    supabase.from('depenses').select('*').eq('espace_id', e).gte('date_op', debut).lt('date_op', suivant).order('date_op', { ascending: false }),
+    supabase.from('revenus').select('*').eq('user_id', u).gte('date_op', debut).lt('date_op', suivant).order('date_op', { ascending: false }),
+    supabase.from('depenses').select('*').eq('user_id', u).gte('date_op', debut).lt('date_op', suivant).order('date_op', { ascending: false }),
   ])
   if (r.error) console.warn('[supabase] fetchMouvementsMois/revenus', r.error)
   if (d.error) console.warn('[supabase] fetchMouvementsMois/depenses', d.error)
@@ -239,12 +243,12 @@ export async function fetchMouvementsMois(mois: string): Promise<{ revenus: Reve
 // Agrégats CUMULÉS (tous les mois) : total global + total par poche.
 export async function fetchTotaux(): Promise<Totaux> {
   const vide: Totaux = { revenus: 0, depenses: 0, alloue: 0, solde: 0, parPoche: {} }
-  const e = eid()
-  if (!supabase || !e) return vide
+  const u = uid()
+  if (!supabase || !u) return vide
   const [r, a, d] = await Promise.all([
-    supabase.from('revenus').select('montant').eq('espace_id', e),
-    supabase.from('allocations').select('poche_id, montant').eq('espace_id', e),
-    supabase.from('depenses').select('poche_id, montant').eq('espace_id', e),
+    supabase.from('revenus').select('montant').eq('user_id', u),
+    supabase.from('allocations').select('poche_id, montant').eq('user_id', u),
+    supabase.from('depenses').select('poche_id, montant').eq('user_id', u),
   ])
   if (r.error || a.error || d.error) {
     console.warn('[supabase] fetchTotaux', r.error || a.error || d.error)
@@ -272,11 +276,11 @@ export async function fetchTotaux(): Promise<Totaux> {
 
 // Historique complet (tous mois) pour la vue cumulée dépliable.
 export async function fetchHistorique(): Promise<{ revenus: Revenu[]; depenses: Depense[] }> {
-  const e = eid()
-  if (!supabase || !e) return { revenus: [], depenses: [] }
+  const u = uid()
+  if (!supabase || !u) return { revenus: [], depenses: [] }
   const [r, d] = await Promise.all([
-    supabase.from('revenus').select('*').eq('espace_id', e).order('date_op', { ascending: false }),
-    supabase.from('depenses').select('*').eq('espace_id', e).order('date_op', { ascending: false }),
+    supabase.from('revenus').select('*').eq('user_id', u).order('date_op', { ascending: false }),
+    supabase.from('depenses').select('*').eq('user_id', u).order('date_op', { ascending: false }),
   ])
   if (r.error) console.warn('[supabase] fetchHistorique/revenus', r.error)
   if (d.error) console.warn('[supabase] fetchHistorique/depenses', d.error)
@@ -318,10 +322,65 @@ export async function addRevenu(input: {
 }
 
 export async function deleteRevenu(id: string): Promise<void> {
-  const e = eid()
-  if (!supabase || !e) return
-  const { error } = await supabase.from('revenus').delete().eq('id', id).eq('espace_id', e)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('revenus').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deleteRevenu', error)
+}
+
+// Allocations liées à un revenu (sa répartition par poche) — pour pré-remplir
+// le formulaire d'édition.
+export async function fetchAllocationsRevenu(revenuId: string): Promise<Allocation[]> {
+  const u = uid()
+  if (!supabase || !u) return []
+  const { data, error } = await supabase
+    .from('allocations')
+    .select('*')
+    .eq('user_id', u)
+    .eq('revenu_id', revenuId)
+  if (error) {
+    console.warn('[supabase] fetchAllocationsRevenu', error)
+    return []
+  }
+  return (data ?? []) as Allocation[]
+}
+
+// Modifie un revenu (montant / libellé / date) et REMPLACE sa répartition :
+// on efface les allocations rattachées puis on réinsère les nouvelles parts.
+export async function updateRevenu(input: {
+  id: string
+  mois: string
+  montant: number
+  libelle?: string
+  date_op?: string
+  repartition: { poche_id: string; montant: number }[]
+}): Promise<void> {
+  const u = uid()
+  const e = eid()
+  if (!supabase || !u || !e) throw new Error(MSG_NO_DB)
+
+  const { error } = await supabase
+    .from('revenus')
+    .update({
+      montant: Math.abs(input.montant),
+      libelle: (input.libelle ?? '').trim().slice(0, 120),
+      date_op: input.date_op ?? new Date().toISOString().slice(0, 10),
+    })
+    .eq('id', input.id)
+    .eq('user_id', u)
+  if (error) throw asError(error, 'Modification du revenu impossible')
+
+  // Répartition : on repart de zéro (efface puis réinsère).
+  const { error: eDel } = await supabase.from('allocations').delete().eq('revenu_id', input.id).eq('user_id', u)
+  if (eDel) throw asError(eDel, 'Mise à jour de la répartition impossible')
+
+  const lignes = input.repartition
+    .filter((p) => p.montant > 0)
+    .map((p) => ({ user_id: u, espace_id: e, revenu_id: input.id, poche_id: p.poche_id, mois: input.mois, montant: p.montant }))
+  if (lignes.length) {
+    const { error: e2 } = await supabase.from('allocations').insert(lignes)
+    if (e2) throw asError(e2, 'Répartition (allocations) impossible')
+  }
 }
 
 // Alloue manuellement un budget à une poche pour un mois (sans revenu associé).
@@ -337,6 +396,51 @@ export async function addAllocation(input: { poche_id: string; mois: string; mon
     montant: Math.abs(input.montant),
   })
   if (error) throw asError(error, 'Allocation impossible')
+}
+
+// Réduit le budget alloué d'une poche pour un mois en rognant ses allocations
+// (les plus récentes d'abord). Refuse de descendre sous les dépenses déjà engagées.
+export async function reduireBudget(input: { poche_id: string; mois: string; montant: number }): Promise<void> {
+  const u = uid()
+  if (!supabase || !u) throw new Error(MSG_NO_DB)
+  let aRetirer = Math.abs(input.montant)
+  if (aRetirer <= 0) return
+
+  const { data: allocs, error } = await supabase
+    .from('allocations')
+    .select('*')
+    .eq('user_id', u)
+    .eq('poche_id', input.poche_id)
+    .eq('mois', input.mois)
+    .order('created_at', { ascending: false })
+  if (error) throw asError(error, 'Lecture des allocations impossible')
+
+  const { data: deps, error: eDep } = await supabase
+    .from('depenses')
+    .select('montant')
+    .eq('user_id', u)
+    .eq('poche_id', input.poche_id)
+    .eq('mois', input.mois)
+  if (eDep) throw asError(eDep, 'Lecture des dépenses impossible')
+
+  const budget = (allocs ?? []).reduce((s, a) => s + Number(a.montant), 0)
+  const depense = (deps ?? []).reduce((s, d) => s + Number(d.montant), 0)
+  if (aRetirer > budget - depense)
+    throw new Error(`Le budget ne peut pas être inférieur aux dépenses déjà présentes (${depense}).`)
+
+  for (const a of (allocs ?? []) as Allocation[]) {
+    if (aRetirer <= 0) break
+    const cur = Number(a.montant)
+    if (cur <= aRetirer) {
+      const { error: eDel } = await supabase.from('allocations').delete().eq('id', a.id).eq('user_id', u)
+      if (eDel) throw asError(eDel, 'Réduction du budget impossible')
+      aRetirer -= cur
+    } else {
+      const { error: eUpd } = await supabase.from('allocations').update({ montant: cur - aRetirer }).eq('id', a.id).eq('user_id', u)
+      if (eUpd) throw asError(eUpd, 'Réduction du budget impossible')
+      aRetirer = 0
+    }
+  }
 }
 
 // ── Dépenses ────────────────────────────────────────────────────────────────
@@ -368,8 +472,8 @@ export async function addDepense(input: {
 }
 
 export async function deleteDepense(id: string): Promise<void> {
-  const e = eid()
-  if (!supabase || !e) return
-  const { error } = await supabase.from('depenses').delete().eq('id', id).eq('espace_id', e)
+  const u = uid()
+  if (!supabase || !u) return
+  const { error } = await supabase.from('depenses').delete().eq('id', id).eq('user_id', u)
   if (error) console.warn('[supabase] deleteDepense', error)
 }

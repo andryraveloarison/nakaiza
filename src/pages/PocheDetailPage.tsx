@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { fetchPoches, fetchMois, fetchMembres, deleteDepense, deletePoche, addAllocation } from '../lib/supabase'
+import { fetchPoches, fetchMois, fetchMembres, deleteDepense, deletePoche, addAllocation, reduireBudget } from '../lib/supabase'
 import type { Poche, Depense, Allocation, Membre } from '../types'
 import { formatMontant, formatDate, formatMois } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import DepenseModal from '../components/DepenseModal'
-import { IcLeft, IcPlus, IcMinus, IcUp, IcDelete } from '../lib/icons'
+import { IcLeft, IcPlus, IcMinus, IcDown, IcUp, IcDelete } from '../lib/icons'
 
 export default function PocheDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -63,6 +63,36 @@ export default function PocheDetailPage() {
     }
   }
 
+  // Réduit le budget de la poche pour ce mois, sans passer sous les dépenses déjà engagées.
+  async function reduireBudgetPoche() {
+    if (!id) return
+    const budgetAct = allocations.reduce((s, a) => s + Number(a.montant), 0)
+    const depenseAct = depenses.reduce((s, d) => s + Number(d.montant), 0)
+    const maxReductible = budgetAct - depenseAct
+    if (maxReductible <= 0) {
+      alert(`Aucun budget disponible à réduire : les dépenses (${formatMontant(depenseAct)}) atteignent déjà le budget.`)
+      return
+    }
+    const val = prompt(
+      `Réduire de combien le budget de cette poche pour ${formatMois(mois)} ?\nMaximum réductible : ${formatMontant(maxReductible)}`,
+    )
+    if (val == null) return
+    const m = Number(val)
+    if (!m || m <= 0) return
+    if (m > maxReductible) {
+      alert(
+        `Impossible : le budget ne peut pas être inférieur aux dépenses déjà présentes (${formatMontant(depenseAct)}).\nMaximum réductible : ${formatMontant(maxReductible)}.`,
+      )
+      return
+    }
+    try {
+      await reduireBudget({ poche_id: id, mois, montant: m })
+      load()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   if (loading) return <p className="muted">Chargement…</p>
   if (!poche)
     return (
@@ -103,7 +133,7 @@ export default function PocheDetailPage() {
         </div>
       )}
 
-      <div className="seg" style={{ marginBottom: 24 }}>
+      <div className="seg" style={{ marginBottom: 12 }}>
         <button className="btn depense" onClick={() => setShowDepense(true)}>
           <IcMinus size={16} /> Dépense
         </button>
@@ -111,6 +141,10 @@ export default function PocheDetailPage() {
           <IcPlus size={16} /> Allouer du budget
         </button>
       </div>
+
+      <button className="btn ghost" style={{ width: '100%', marginBottom: 24 }} onClick={reduireBudgetPoche}>
+        <IcDown size={16} /> Réduire le budget
+      </button>
 
       <div className="section-title">
         <h2>Dépenses du mois</h2>

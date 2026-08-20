@@ -14,6 +14,7 @@ export {
   ArrowRight01Icon as IcRight,
   ArrowLeft01Icon as IcLeft,
   Delete02Icon as IcDelete,
+  PencilEdit01Icon as IcEdit,
   Cancel01Icon as IcClose,
   Calendar03Icon as IcCalendar,
   PiggyBankIcon as IcPiggy,

@@ -1,27 +1,43 @@
-import { useState } from 'react'
-import { addRevenu } from '../lib/supabase'
-import type { Poche } from '../types'
+import { useEffect, useState } from 'react'
+import { addRevenu, updateRevenu, fetchAllocationsRevenu } from '../lib/supabase'
+import type { Poche, Revenu } from '../types'
 import { formatMontant, formatMois } from '../lib/format'
-import { IcPlus } from '../lib/icons'
+import { IcPlus, IcEdit } from '../lib/icons'
 
 // Saisie d'un revenu du mois + répartition (budget) entre les poches.
+// En mode édition (prop `revenu`), le formulaire est pré-rempli et enregistre
+// via updateRevenu (le mois reste celui du revenu, pas celui affiché).
 export default function RevenuModal({
   mois,
   poches,
+  revenu,
   onClose,
   onCreated,
 }: {
   mois: string
   poches: Poche[]
+  revenu?: Revenu
   onClose: () => void
   onCreated: () => void
 }) {
-  const [montant, setMontant] = useState('')
-  const [libelle, setLibelle] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const edition = !!revenu
+  const moisRevenu = revenu?.mois ?? mois
+  const [montant, setMontant] = useState(revenu ? String(revenu.montant) : '')
+  const [libelle, setLibelle] = useState(revenu?.libelle ?? '')
+  const [date, setDate] = useState(revenu?.date_op ?? new Date().toISOString().slice(0, 10))
   const [parts, setParts] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState('')
+
+  // En édition : charge la répartition existante du revenu pour la pré-remplir.
+  useEffect(() => {
+    if (!revenu) return
+    fetchAllocationsRevenu(revenu.id).then((allocs) => {
+      const next: Record<string, string> = {}
+      for (const a of allocs) next[a.poche_id] = String(Number(a.montant))
+      setParts(next)
+    })
+  }, [revenu])
 
   const total = Number(montant) || 0
   const reparti = poches.reduce((s, p) => s + (Number(parts[p.id]) || 0), 0)
@@ -47,14 +63,13 @@ export default function RevenuModal({
     if (total <= 0 || trop || saving) return
     setSaving(true)
     setErreur('')
+    const repartition = poches.map((p) => ({ poche_id: p.id, montant: Number(parts[p.id]) || 0 }))
     try {
-      await addRevenu({
-        mois,
-        montant: total,
-        libelle,
-        date_op: date,
-        repartition: poches.map((p) => ({ poche_id: p.id, montant: Number(parts[p.id]) || 0 })),
-      })
+      if (revenu) {
+        await updateRevenu({ id: revenu.id, mois: moisRevenu, montant: total, libelle, date_op: date, repartition })
+      } else {
+        await addRevenu({ mois: moisRevenu, montant: total, libelle, date_op: date, repartition })
+      }
       onCreated()
       onClose()
     } catch (e) {
@@ -67,7 +82,10 @@ export default function RevenuModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3><IcPlus size={18} /> Revenu — {formatMois(mois)}</h3>
+        <h3>
+          {edition ? <IcEdit size={18} /> : <IcPlus size={18} />}
+          {edition ? ' Modifier le revenu' : ' Revenu'} — {formatMois(moisRevenu)}
+        </h3>
 
         <div className="field">
           <label>Montant total reçu</label>
@@ -130,7 +148,7 @@ export default function RevenuModal({
             Annuler
           </button>
           <button className="btn primary" onClick={submit} disabled={total <= 0 || trop || saving}>
-            {saving ? '…' : 'Enregistrer'}
+            {saving ? '…' : edition ? 'Enregistrer les modifications' : 'Enregistrer'}
           </button>
         </div>
       </div>
