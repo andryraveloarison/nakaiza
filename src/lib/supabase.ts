@@ -338,10 +338,7 @@ export async function fetchAllocationsRevenu(revenuId: string): Promise<Allocati
     .select('*')
     .eq('user_id', u)
     .eq('revenu_id', revenuId)
-  if (error) {
-    console.warn('[supabase] fetchAllocationsRevenu', error)
-    return []
-  }
+  if (error) throw asError(error, 'Lecture de la répartition impossible')
   return (data ?? []) as Allocation[]
 }
 

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { fetchPoches, fetchMois, fetchTotaux } from '../lib/supabase'
-import type { Poche, DonneesMois, PocheMois, Totaux } from '../types'
-import { formatMontant, formatMois } from '../lib/format'
+import type { Poche, Revenu, DonneesMois, PocheMois, Totaux } from '../types'
+import { formatMontant, formatDate, formatMois } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import PocheCard from '../components/PocheCard'
 import NewPocheModal from '../components/NewPocheModal'
 import RevenuModal from '../components/RevenuModal'
 import MonthSelector from '../components/MonthSelector'
 import ConfigBanner from '../components/ConfigBanner'
-import { IcPlus, IcWallet } from '../lib/icons'
+import { IcPlus, IcWallet, IcDown, IcEdit } from '../lib/icons'
 
 // Onglet Gestion : budget du mois courant (revenus, poches, dépenses).
 export default function GestionPage() {
@@ -19,6 +19,7 @@ export default function GestionPage() {
   const [loading, setLoading] = useState(true)
   const [showNew, setShowNew] = useState(false)
   const [showRevenu, setShowRevenu] = useState(false)
+  const [revenuEdit, setRevenuEdit] = useState<Revenu | null>(null)
 
   async function load() {
     setLoading(true)
@@ -75,6 +76,29 @@ export default function GestionPage() {
         </button>
       </div>
 
+      {!loading && data.revenus.length > 0 && (
+        <>
+          <div className="section-title">
+            <h2>Revenus du mois</h2>
+          </div>
+          <ul className="tx-list">
+            {data.revenus.map((r) => (
+              <li key={r.id} className="tx-item">
+                <span className="icon entree"><IcDown size={18} /></span>
+                <div className="meta">
+                  <div className="libelle">{r.libelle || 'Revenu'}</div>
+                  <div className="date">{formatDate(r.date_op)}</div>
+                </div>
+                <span className="amount entree">+{formatMontant(Number(r.montant))}</span>
+                <button className="btn small" onClick={() => setRevenuEdit(r)}>
+                  <IcEdit size={15} /> Modifier
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <div className="section-title">
         <h2>Mes poches</h2>
         <button className="btn ghost small" onClick={() => setShowNew(true)}>
@@ -101,6 +125,15 @@ export default function GestionPage() {
       {showNew && <NewPocheModal onClose={() => setShowNew(false)} onCreated={load} />}
       {showRevenu && (
         <RevenuModal mois={mois} poches={poches} onClose={() => setShowRevenu(false)} onCreated={load} />
+      )}
+      {revenuEdit && (
+        <RevenuModal
+          mois={revenuEdit.mois}
+          poches={poches}
+          revenu={revenuEdit}
+          onClose={() => setRevenuEdit(null)}
+          onCreated={load}
+        />
       )}
     </>
   )

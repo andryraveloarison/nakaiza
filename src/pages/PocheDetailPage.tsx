@@ -5,7 +5,8 @@ import type { Poche, Depense, Allocation, Membre } from '../types'
 import { formatMontant, formatDate, formatMois } from '../lib/format'
 import { useMois } from '../context/MoisContext'
 import DepenseModal from '../components/DepenseModal'
-import { IcLeft, IcPlus, IcMinus, IcDown, IcUp, IcDelete } from '../lib/icons'
+import AllocationModal from '../components/AllocationModal'
+import { IcLeft, IcPlus, IcMinus, IcDown, IcUp, IcDelete, IcEdit } from '../lib/icons'
 
 export default function PocheDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -17,6 +18,7 @@ export default function PocheDetailPage() {
   const [membres, setMembres] = useState<Membre[]>([])
   const [loading, setLoading] = useState(true)
   const [showDepense, setShowDepense] = useState(false)
+  const [showAllocation, setShowAllocation] = useState(false)
 
   async function load() {
     if (!id) return
@@ -142,9 +144,14 @@ export default function PocheDetailPage() {
         </button>
       </div>
 
-      <button className="btn ghost" style={{ width: '100%', marginBottom: 24 }} onClick={reduireBudgetPoche}>
-        <IcDown size={16} /> Réduire le budget
-      </button>
+      <div className="seg" style={{ marginBottom: 24 }}>
+        <button className="btn" onClick={() => setShowAllocation(true)}>
+          <IcEdit size={16} /> Modifier l'allocation
+        </button>
+        <button className="btn ghost" onClick={reduireBudgetPoche}>
+          <IcDown size={16} /> Réduire le budget
+        </button>
+      </div>
 
       <div className="section-title">
         <h2>Dépenses du mois</h2>
@@ -180,6 +187,16 @@ export default function PocheDetailPage() {
 
       {showDepense && id && (
         <DepenseModal pocheId={id} mois={mois} onClose={() => setShowDepense(false)} onCreated={load} />
+      )}
+      {showAllocation && id && (
+        <AllocationModal
+          pocheId={id}
+          mois={mois}
+          budget={budget}
+          depense={depense}
+          onClose={() => setShowAllocation(false)}
+          onSaved={load}
+        />
       )}
     </>
   )

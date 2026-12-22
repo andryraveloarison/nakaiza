@@ -26,17 +26,22 @@ export default function RevenuModal({
   const [libelle, setLibelle] = useState(revenu?.libelle ?? '')
   const [date, setDate] = useState(revenu?.date_op ?? new Date().toISOString().slice(0, 10))
   const [parts, setParts] = useState<Record<string, string>>({})
+  // Tant que la répartition n'est pas chargée, enregistrer l'effacerait.
+  const [pret, setPret] = useState(!revenu)
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState('')
 
   // En édition : charge la répartition existante du revenu pour la pré-remplir.
   useEffect(() => {
     if (!revenu) return
-    fetchAllocationsRevenu(revenu.id).then((allocs) => {
-      const next: Record<string, string> = {}
-      for (const a of allocs) next[a.poche_id] = String(Number(a.montant))
-      setParts(next)
-    })
+    fetchAllocationsRevenu(revenu.id)
+      .then((allocs) => {
+        const next: Record<string, string> = {}
+        for (const a of allocs) next[a.poche_id] = String(Number(a.montant))
+        setParts(next)
+        setPret(true)
+      })
+      .catch((e) => setErreur(e instanceof Error ? e.message : String(e)))
   }, [revenu])
 
   const total = Number(montant) || 0
@@ -60,7 +65,7 @@ export default function RevenuModal({
   }
 
   async function submit() {
-    if (total <= 0 || trop || saving) return
+    if (total <= 0 || trop || saving || !pret) return
     setSaving(true)
     setErreur('')
     const repartition = poches.map((p) => ({ poche_id: p.id, montant: Number(parts[p.id]) || 0 }))
@@ -147,7 +152,7 @@ export default function RevenuModal({
           <button className="btn ghost" onClick={onClose}>
             Annuler
           </button>
-          <button className="btn primary" onClick={submit} disabled={total <= 0 || trop || saving}>
+          <button className="btn primary" onClick={submit} disabled={total <= 0 || trop || saving || !pret}>
             {saving ? '…' : edition ? 'Enregistrer les modifications' : 'Enregistrer'}
           </button>
         </div>
